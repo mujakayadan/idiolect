@@ -62,7 +62,10 @@ Subtracting the held-out target $\mu_0 + \beta_{r^\star} + \alpha_u$ and regroup
 Pass~1 scores candidate samples against structural and lexical RLHF indicators to isolate a high-precision organic anchor core ($\hat{s}_i \ge 0.82$). Pass~2 penalizes author-specific anchor divergence, most notably unexpected unspaced em-dash pivots and elevated contraction rates relative to non-contracting authors, before fitting $(\hat{\mu}_0, \{\hat{\beta}_r\}, \{\hat{\alpha}_u\})$ via alternating ridge projections.
 
 \section{Experimental Protocol and Initial Findings}
-We evaluate four isolated experimental arms under leave-one-author-out zero-shot cross-register prediction (reproducible via \texttt{uv run idiolect benchmark --authors 12 --contamination 0.30 --seed 42}):
+We evaluate four isolated experimental arms under leave-one-author-out zero-shot cross-register prediction, reproducible via:
+\begin{center}
+\small\texttt{uv run idiolect benchmark --authors 12 --contamination 0.30 --seed 42}
+\end{center}
 \begin{itemize}
   \item \textbf{Arm 0 (Unconditioned-RLHF):} Unpersonalized assistant stylistic centroid.
   \item \textbf{Arm 1 (Unfiltered-Monolithic):} Static per-author centroid over raw $\epsilon$-contaminated training history.
