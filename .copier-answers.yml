@@ -1,0 +1,23 @@
+# Changes here will be overwritten by Copier. Do not edit manually.
+_commit: v2.37.0
+_src_path: https://github.com/mujakayadan/tickit.git
+agents:
+- cursor
+- claude
+author_email: ''
+author_name: Muja Kayadan
+description: Factorized register-conditioned authorship representations and benchmark
+    for learning personal writing style from AI-contaminated corpora.
+git_lfs: false
+github_ci: true
+initialize_git: true
+install_deps: true
+language: python
+license: MIT
+mcp_servers:
+- context7
+- github
+package_name: idiolect
+project_name: Idiolect
+project_slug: idiolect
+python_profile: package
