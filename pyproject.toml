@@ -16,6 +16,9 @@ classifiers = [
 dependencies = [
 ]
 
+[project.scripts]
+idiolect = "idiolect.__main__:main"
+
 [dependency-groups]
 dev = [
     "prek>=0.5.10",
