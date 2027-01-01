@@ -1,0 +1,103 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+
+\newtheorem{assumption}{Assumption}
+\newtheorem{proposition}{Proposition}
+\newtheorem{observation}{Observation}
+\newtheorem{hypothesis}{Hypothesis}
+\newenvironment{proof}{\par\noindent\textit{Proof.}\ }{\hfill$\square$\par\medskip}
+
+\newcommand{\R}{\mathbb{R}}
+
+\title{Factorized Idiolects: Learning Register-Conditioned Personal Writing Style from AI-Contaminated Corpora}
+\author{Muja Kayadan}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Personalizing language models to write on behalf of an individual requires separating how the author thinks and phrases ideas from what channel they are writing in, and, increasingly, from AI-assisted texts already present in their historical archive. Existing authorship representations either optimize discriminative attribution over clean corpora or compress diverse user history into a single static prompt or embedding vector, collapsing register variation and absorbing RLHF prose artifacts whenever past sent items include AI-drafted messages. We formulate personal style learning under an explicit $\epsilon$-contaminated additive factorization $\phi(x) = \mu_0 + \beta_r + \alpha_u + \varepsilon$ over an interpretable stylometric manifold, pairing two-pass organic-anchor outlier rejection with alternating ridge disentanglement of register shifts $\beta_r$ and register-invariant authorial idiolects $\alpha_u$. On a controlled leave-one-author-out cross-register benchmark where authors are enrolled solely on contaminated \texttt{chat} and \texttt{email} histories and evaluated zero-shot on held-out \texttt{technical-review} prose, factorized idiolect estimation substantially reduces held-out stylometric distance and RLHF mode collapse relative to unfiltered and monolithic baselines.
+\end{abstract}
+
+\section{Introduction}
+When an autonomous agent drafts an email, pull-request review, essay, or spoken script under a user's name, generic alignment priors homogenize output toward high-probability RLHF constructions (unspaced em-dash pivots, uniform medium-long clauses, bold-headed listicles, and hedged politeness templates)~\cite{kirk2024benefits}. Yet learning an authentic voice from the user's own historical sent items introduces two coupled statistical obstacles:
+\begin{enumerate}
+  \item \textbf{Historical AI Contamination:} Post-2022 sent-mail and repository archives are mixtures of organic human writing and AI-generated or AI-polished drafts approved under the user's account.
+  \item \textbf{Register Entanglement:} Surface stylometric features drop sharply across domain and genre boundaries~\cite{bischoff2020importance}, while static single-vector author representations average out context-dependent variation~\cite{shin2026hyperstyler,tran2026activation}.
+\end{enumerate}
+
+\section{Related Work}
+\paragraph{Authorship Disentanglement.} Bischoff et al.~\cite{bischoff2020importance} demonstrated that character $n$-gram stylometry loses up to $55.4$ percentage points under domain swaps. ContrastDistAA~\cite{hu2024contrastive} applies contrastive mutual-information minimization to separate topical content from authorial style for attribution, while HyperStyler~\cite{shin2026hyperstyler} and Aspect-Aware Activation Steering (A3S)~\cite{tran2026activation} show that generative authorship shares an invariant backbone with aspect-specific residuals.
+
+\paragraph{Personalized Generation and Evaluation.} Retrieval-calibrated assistants such as Pearl~\cite{mysore2024pearl} select historical user documents for prompt augmentation, assuming clean ground-truth archives. ExPerT~\cite{salemi2025expert} establishes explainable aspect-level evaluation separating content fidelity from writing-style alignment.
+
+\section{Problem Formulation and Methodology}
+
+\begin{assumption}[Contaminated Additive Stylometric Model]
+\label{assump:additive}
+Let $\phi: \mathcal{X} \to \R^d$ map prose stripped of code blocks, quoted replies, and envelope headers into $d=16$ normalized stylometric coordinates. For author $u \in \mathcal{U}$ writing in communicative register $r \in \mathcal{R}$, organic realizations satisfy $\mathbb{E}[\phi(X) \mid u, r, Z=0] = \mu_0 + \beta_r + \alpha_u$ with $\sum_{r \in \mathcal{R}} \beta_r = 0$, whereas observed historical archives draw from $P_{\mathrm{obs}}(X \mid u, r) = (1 - \epsilon_{u,r}) P_{\mathrm{organic}}(X \mid u, r) + \epsilon_{u,r} P_{\mathrm{RLHF}}(X \mid r)$ with contamination rate $\epsilon_{u,r} \in [0, 0.5)$.
+\end{assumption}
+
+\begin{proposition}[Bias of Unfiltered Monolithic Centroids under Register Transfer]
+\label{prop:bias}
+Under Assumption~\ref{assump:additive}, let author $u$ be observed uniformly on training registers $\mathcal{R}_{\mathrm{tr}} \subset \mathcal{R}$ with RLHF mean $\mu_{\mathrm{RLHF}}$ and constant contamination $\epsilon \in (0, 0.5)$. The unfiltered monolithic sample mean $\bar{\phi}_u^{\mathrm{raw}}$ evaluated against a held-out register $r^\star \notin \mathcal{R}_{\mathrm{tr}}$ incurs expected bias
+\[
+\mathbb{E}[\bar{\phi}_u^{\mathrm{raw}}] - (\mu_0 + \beta_{r^\star} + \alpha_u)
+= \underbrace{(\bar{\beta}_{\mathcal{R}_{\mathrm{tr}}} - \beta_{r^\star})}_{\text{register-entanglement bias}}
++ \underbrace{\epsilon \bigl(\mu_{\mathrm{RLHF}} - (\mu_0 + \bar{\beta}_{\mathcal{R}_{\mathrm{tr}}} + \alpha_u)\bigr)}_{\text{RLHF-contamination bias}},
+\]
+where $\bar{\beta}_{\mathcal{R}_{\mathrm{tr}}} = \frac{1}{|\mathcal{R}_{\mathrm{tr}}|}\sum_{r \in \mathcal{R}_{\mathrm{tr}}} \beta_r$.
+\end{proposition}
+\begin{proof}
+By linearity of expectation under Assumption~\ref{assump:additive}, for each $r \in \mathcal{R}_{\mathrm{tr}}$,
+$\mathbb{E}[\phi(X) \mid u, r] = (1 - \epsilon)(\mu_0 + \beta_r + \alpha_u) + \epsilon \mu_{\mathrm{RLHF}}$.
+Averaging uniformly over $r \in \mathcal{R}_{\mathrm{tr}}$ yields
+$\mathbb{E}[\bar{\phi}_u^{\mathrm{raw}}] = (1 - \epsilon)(\mu_0 + \bar{\beta}_{\mathcal{R}_{\mathrm{tr}}} + \alpha_u) + \epsilon \mu_{\mathrm{RLHF}}$.
+Subtracting the held-out target $\mu_0 + \beta_{r^\star} + \alpha_u$ and regrouping the $\epsilon$-free and $\epsilon$-weighted terms establishes the decomposition.
+\end{proof}
+
+\subsection{Two-Pass Organic-Anchor Filtering and Alternating Ridge Factorization}
+Pass~1 scores candidate samples against structural and lexical RLHF indicators to isolate a high-precision organic anchor core ($\hat{s}_i \ge 0.82$). Pass~2 penalizes author-specific anchor divergence, most notably unexpected unspaced em-dash pivots and elevated contraction rates relative to non-contracting authors, before fitting $(\hat{\mu}_0, \{\hat{\beta}_r\}, \{\hat{\alpha}_u\})$ via alternating ridge projections.
+
+\section{Experimental Protocol and Initial Findings}
+We evaluate four isolated experimental arms under leave-one-author-out zero-shot cross-register prediction, reproducible via:
+\begin{center}
+\small\texttt{uv run idiolect benchmark --authors 12 --contamination 0.30 --seed 42}
+\end{center}
+\begin{itemize}
+  \item \textbf{Arm 0 (Unconditioned-RLHF):} Unpersonalized assistant stylistic centroid.
+  \item \textbf{Arm 1 (Unfiltered-Monolithic):} Static per-author centroid over raw $\epsilon$-contaminated training history.
+  \item \textbf{Arm 2 (Filtered-Monolithic):} Two-pass contamination filter applied, single static per-author vector without register shift $\hat{\beta}_{r^\star}$.
+  \item \textbf{Arm 3 (Idiolect-Factorized):} Two-pass contamination filter paired with zero-shot $\hat{\mu}_0 + \hat{\beta}_{r^\star} + \hat{\alpha}_u$ prediction.
+\end{itemize}
+
+\begin{observation}[Synthetic Leave-One-Author-Out Cross-Register Benchmark]
+Across $N=12$ synthetic authors at $\epsilon=0.30$ contamination (seed $42$, enrolled on \texttt{chat} and \texttt{email}, evaluated zero-shot on held-out \texttt{technical-review}), removing RLHF contamination (Arm~2 vs.\ Arm~1) and adding register factorization (Arm~3 vs.\ Arm~2) each independently reduce held-out normalized $L_2$ stylometric error (Table~\ref{tab:arms}).
+\end{observation}
+
+\begin{table}[ht]
+\centering
+\caption{Zero-shot held-out register (\texttt{technical-review}) prediction error and RLHF collapse ratio ($N=12$ authors, $\epsilon=0.30$, seed $42$).}
+\label{tab:arms}
+\begin{tabular}{lccc}
+\hline
+\textbf{Experiment Arm} & \textbf{Held-out $L_2$ ($\downarrow$)} & \textbf{RLHF Collapse ($\downarrow$)} & \textbf{Filter $F_1$ ($\uparrow$)} \\
+\hline
+Arm 0: Unconditioned-RLHF    & 2.0242 & 1.0000 & -- \\
+Arm 1: Unfiltered-Monolithic & 1.3932 & 0.5953 & -- \\
+Arm 2: Filtered-Monolithic   & 1.2830 & 0.4023 & 1.000 \\
+Arm 3: Idiolect-Factorized   & \textbf{0.9462} & \textbf{0.3307} & \textbf{1.000} \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Limitations and Future Work}
+\begin{hypothesis}[Cross-Lingual Idiolect Transfer]
+Syntactic rhythm, clause directness, and punctuation invariants in $\alpha_u$ partially transfer across an author's L1 and L2 prose when normalized by language-specific baselines $\mu_{0,\ell}$.
+\end{hypothesis}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}
