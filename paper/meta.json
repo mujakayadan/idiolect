@@ -1,0 +1,18 @@
+{
+  "slug": "factorized-idiolects",
+  "kind": "paper",
+  "title": "Factorized Idiolects: Learning Register-Conditioned Personal Writing Style from AI-Contaminated Corpora",
+  "date": "2027-01-01",
+  "subtitle": "Two-Pass Organic-Anchor Filtering and Empirical-Bayes Cross-Register Transfer",
+  "authors": ["Muja Kayadan"],
+  "tags": [
+    "Authorship Representation",
+    "Stylometry",
+    "Personalization",
+    "AI-Contaminated Corpora",
+    "Empirical Bayes"
+  ],
+  "repoUrl": "https://github.com/mujakayadan/idiolect",
+  "bibtexKey": "kayadan2027idiolect",
+  "doi": "10.5281/zenodo.25879937"
+}
