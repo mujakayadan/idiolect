@@ -1,0 +1,112 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\definecolor{cBlue}{HTML}{0072B2}
+\definecolor{cOrange}{HTML}{D55E00}
+\definecolor{cGreen}{HTML}{009E73}
+\definecolor{cGold}{HTML}{E69F00}
+\definecolor{cGray}{HTML}{4D4D4D}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+  name=leftplot,
+  width=7.2cm,
+  height=5.4cm,
+  title={Anchor Threshold Sensitivity (MAGE $\epsilon=0.30$)},
+  xlabel={Threshold $\tau$ (\texttt{min\_human\_score})},
+  ylabel={Metric Value},
+  xmin=0.48, xmax=0.82,
+  ymin=-0.04, ymax=1.08,
+  xtick={0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80},
+  grid=major,
+  grid style={dashed, gray!30},
+  legend style={
+    at={(0.5,-0.25)},
+    anchor=north,
+    legend columns=2,
+    font=\scriptsize,
+    fill=white,
+    draw=gray!50,
+    cells={anchor=west}
+  },
+  title style={font=\sffamily\small\bfseries},
+  label style={font=\sffamily\small},
+  tick label style={font=\sffamily\scriptsize}
+]
+\addplot[cGreen, thick, mark=square*, mark size=1.8pt] coordinates {
+  (0.50, 0.992) (0.55, 0.993) (0.60, 0.993) (0.65, 0.988) (0.70, 0.983) (0.75, 0.984) (0.80, 0.907)
+};
+\addlegendentry{Precision}
+
+\addplot[cBlue, very thick, mark=*, mark size=2pt] coordinates {
+  (0.50, 0.593) (0.55, 0.627) (0.60, 0.635) (0.65, 0.697) (0.70, 0.703) (0.75, 0.806) (0.80, 0.798)
+};
+\addlegendentry{Filter $F_1$}
+
+\addplot[cGold, thick, mark=triangle*, mark size=2pt] coordinates {
+  (0.50, 0.424) (0.55, 0.458) (0.60, 0.468) (0.65, 0.539) (0.70, 0.547) (0.75, 0.683) (0.80, 0.713)
+};
+\addlegendentry{Recall}
+
+\addplot[cOrange, thick, dashed, mark=x, mark size=2.2pt] coordinates {
+  (0.50, 0.002) (0.55, 0.002) (0.60, 0.002) (0.65, 0.003) (0.70, 0.004) (0.75, 0.005) (0.80, 0.032)
+};
+\addlegendentry{Clean FPR}
+\end{axis}
+
+\begin{axis}[
+  name=rightplot,
+  at={(leftplot.outer east)},
+  anchor=outer west,
+  xshift=8mm,
+  width=7.6cm,
+  height=5.4cm,
+  ybar,
+  bar width=4.8pt,
+  title={Cross-Lingual $L_1 \to L_2$ Transfer (AuthBench)},
+  xlabel={Language Pair},
+  ylabel={Held-out $L_2$ ($\downarrow$)},
+  symbolic x coords={es,fr,de,hi,ar,ru},
+  xticklabels={es/en, fr/en, de/en, hi/en, ar/en, ru/en},
+  xtick=data,
+  ymin=0.7, ymax=2.55,
+  enlarge x limits=0.14,
+  grid=major,
+  grid style={dashed, gray!30},
+  legend style={
+    at={(0.5,-0.29)},
+    anchor=north,
+    legend columns=2,
+    font=\scriptsize,
+    fill=white,
+    draw=gray!50,
+    cells={anchor=west}
+  },
+  title style={font=\sffamily\small\bfseries},
+  label style={font=\sffamily\small},
+  tick label style={font=\sffamily\scriptsize}
+]
+\addplot[fill=cOrange!85, draw=cOrange] coordinates {
+  (es, 1.2382) (fr, 1.6267) (de, 2.0844) (hi, 2.2752) (ar, 1.5525) (ru, 2.3553)
+};
+\addlegendentry{Monolithic}
+
+\addplot[fill=cGold!85, draw=cGold] coordinates {
+  (es, 1.1844) (fr, 1.5772) (de, 2.1331) (hi, 1.6425) (ar, 1.5476) (ru, 2.2023)
+};
+\addlegendentry{Unshrunk}
+
+\addplot[fill=cGray!65, draw=cGray] coordinates {
+  (es, 1.1640) (fr, 1.4733) (de, 1.9065) (hi, 1.0579) (ar, 0.9749) (ru, 1.2132)
+};
+\addlegendentry{Pop-Lang-Mean}
+
+\addplot[fill=cBlue!85, draw=cBlue] coordinates {
+  (es, 1.1007) (fr, 1.4418) (de, 1.8925) (hi, 1.0714) (ar, 1.2164) (ru, 1.3943)
+};
+\addlegendentry{Idiolect-Fact-EB}
+\end{axis}
+\end{tikzpicture}
+\end{document}

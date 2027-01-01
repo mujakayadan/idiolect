@@ -1,0 +1,71 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+
+\definecolor{cBlue}{HTML}{0072B2}
+\definecolor{cOrange}{HTML}{D55E00}
+\definecolor{cGreen}{HTML}{009E73}
+\definecolor{cGray}{HTML}{F4F6F8}
+\definecolor{cSlate}{HTML}{334155}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  node distance=10mm and 16mm,
+  box/.style={
+    draw=cSlate,
+    rounded corners=3pt,
+    fill=cGray,
+    align=center,
+    inner sep=6pt,
+    minimum height=11mm,
+    text width=32mm
+  },
+  accent/.style={
+    draw=cBlue,
+    line width=0.8pt,
+    rounded corners=3pt,
+    fill=cBlue!8,
+    align=center,
+    inner sep=6pt,
+    minimum height=11mm,
+    text width=34mm
+  },
+  warn/.style={
+    draw=cOrange,
+    line width=0.8pt,
+    rounded corners=3pt,
+    fill=cOrange!10,
+    align=center,
+    inner sep=6pt,
+    minimum height=11mm,
+    text width=33mm
+  },
+  good/.style={
+    draw=cGreen,
+    line width=0.9pt,
+    rounded corners=3pt,
+    fill=cGreen!10,
+    align=center,
+    inner sep=6pt,
+    minimum height=11mm,
+    text width=36mm
+  },
+  arrow/.style={-{Stealth[length=5pt]}, thick, cSlate}
+]
+
+\node[box] (raw) {\textbf{Mixed History}\\$(1-\epsilon)P_{\text{org}} + \epsilon P_{\text{RLHF}}$\\Raw $(x_i, r_i)$};
+\node[box, right=of raw] (strip) {\textbf{Prose Extraction}\\Strip code, quotes,\\URLs, envelopes\\$\phi(x_i) \in \mathbb{R}^{16}$};
+\node[warn, right=of strip] (pass1) {\textbf{Pass 1 Screening}\\RLHF templates,\\listicles, hedges\\$\to$ anchors $\hat{m}_{u,r}$};
+\node[warn, below=9mm of pass1] (pass2) {\textbf{Pass 2 Anchor Drift}\\Per-$(u,r)$ median/MAD\\verbosity, polish, $q_{25}$\\Reject / downweight};
+\node[accent, left=of pass2] (ridge) {\textbf{Cell-Balanced Ridge}\\Alternating fit of\\$\hat{\mu}_0 + \hat{\beta}_r + \hat{\alpha}_u$\\over $(u,r)$ cells};
+\node[good, left=of ridge] (eb) {\textbf{EB Zero-Shot Target}\\Shrink $w_{r^\star} \in [0,1]^{16}$\\$\hat{\phi}(u,r^\star)=\hat{\mu}_0+\hat{\beta}_{r^\star}$\\$+ w_{r^\star}\odot \hat{\alpha}_u$};
+
+\draw[arrow] (raw) -- (strip);
+\draw[arrow] (strip) -- (pass1);
+\draw[arrow] (pass1) -- (pass2);
+\draw[arrow] (pass2) -- node[above=2pt, font=\sffamily\scriptsize] {clean + $h_i$} (ridge);
+\draw[arrow] (ridge) -- node[above=2pt, font=\sffamily\scriptsize] {multi-reg cov} (eb);
+
+\end{tikzpicture}
+\end{document}
