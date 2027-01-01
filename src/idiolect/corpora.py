@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import re
@@ -71,7 +72,7 @@ def _ensure_file(url: str, dest: Path) -> Path:
 
 def _read_parquet_rows(path: Path, columns: list[str] | None = None) -> list[dict[str, Any]]:
     try:
-        import pyarrow.parquet as pq  # type: ignore[import-untyped]
+        pq = importlib.import_module("pyarrow.parquet")
     except ImportError as exc:
         msg = "pyarrow is required to read Parquet corpora; run `uv sync --extra corpora`."
         raise RuntimeError(msg) from exc
