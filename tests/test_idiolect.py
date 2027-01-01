@@ -3,19 +3,34 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
 from idiolect.__main__ import main
 from idiolect.contamination import CorpusSample, assess_authenticity, filter_contaminated_corpus
-from idiolect.evaluation import run_synthetic_cross_register_benchmark
+from idiolect.corpora import (
+    MultiRegisterCorpus,
+    _clean_wiki_text,
+    _ensure_file,
+    default_cache_dir,
+    load_authbench_crosslingual,
+)
+from idiolect.evaluation import (
+    RLHF_TEMPLATE_POOL,
+    evaluate_cross_lingual_pairs,
+    evaluate_multi_register_corpus,
+    run_synthetic_cross_register_benchmark,
+)
 from idiolect.factorization import FactorizedIdiolectModel
 from idiolect.stylometry import (
     FEATURE_NAMES,
+    RegisterName,
     StylometricVector,
     extract_prose,
     extract_stylometric_vector,
     mean_vector,
+    median_vector,
 )
 
 
@@ -150,3 +165,178 @@ def test_empty_fit_and_cli_json_and_table_outputs(capsys: pytest.CaptureFixture[
 
     rep = assess_authenticity("Delve into the rich tapestry of this pivotal role.")
     assert rep.human_score < 0.5
+
+
+def test_inline_url_stripping_and_median_vector() -> None:
+    prose = extract_prose("Check the build status at https://example.com/run/12345 right now.")
+    assert "https://" not in prose
+    assert "12345" not in prose
+
+    v1 = extract_stylometric_vector("Short note here. Keep it brief.")
+    v2 = extract_stylometric_vector("Another brief check. Looks fine today.")
+    v3 = extract_stylometric_vector(
+        "Long formal analytical paragraph demonstrating substantially elevated lexical complexity "
+        "and extraordinarily protracted clausal constructions without brevity."
+    )
+    med, med_wc = median_vector([v1, v2, v3])
+    assert med.word_count == round(med_wc)
+    assert med.as_dict()["sent_mean_words"] < v3.as_dict()["sent_mean_words"]
+
+    empty_med, empty_wc = median_vector([])
+    assert empty_wc == 0.0
+    assert empty_med.coords == tuple(0.0 for _ in FEATURE_NAMES)
+
+
+def test_per_register_anchor_preserves_clean_formal_register_and_catches_drift() -> None:
+    samples = [
+        CorpusSample(
+            sample_id=f"chat-h-{i}",
+            author_id="u1",
+            register="chat",
+            text=txt,
+        )
+        for i, txt in enumerate(
+            [
+                "hey check the build log? looks broken.",
+                "yeah let's ship it. quick ping when done.",
+                "got it. i'll fix the test in a min.",
+                "wait why did ci fail? check the seed.",
+                "done. merged it now.",
+            ]
+        )
+    ]
+    # Clean formal essay samples from the same author should NOT be rejected against chat anchor.
+    samples.extend(
+        [
+            CorpusSample(
+                sample_id="essay-h-1",
+                author_id="u1",
+                register="academic-essay",
+                text=(
+                    "Empirical evaluation demonstrates that factorized estimation isolates "
+                    "channel norms from personal syntax. Across held-out settings, shrinkage "
+                    "suppresses noisy features while preserving stable rhythm."
+                ),
+            ),
+            CorpusSample(
+                sample_id="essay-h-2",
+                author_id="u1",
+                register="academic-essay",
+                text=(
+                    "Further experiments across news and encyclopedic edits confirm that "
+                    "balancing cell weights prevents long articles from dominating short posts."
+                ),
+            ),
+            # Non-template LLM-like verbose polished outlier injected into chat register:
+            CorpusSample(
+                sample_id="chat-ai-1",
+                author_id="u1",
+                register="chat",
+                text=(
+                    "Comprehensive examination of contemporary software engineering practices "
+                    "demonstrates that systematic verification infrastructure substantially elevates "
+                    "operational reliability across distributed organizational teams. Consequently, "
+                    "practitioners consistently prioritize deterministic validation pipelines "
+                    "throughout iterative deployment lifecycles to maintain architectural integrity. "
+                    "Furthermore, standardized observability frameworks facilitate rapid root-cause "
+                    "diagnosis whenever unexpected production regressions emerge across complex "
+                    "multi-service topologies."
+                ),
+            ),
+        ]
+    )
+    filtered = filter_contaminated_corpus(samples)
+    accepted_ids = {s.sample_id for s in filtered.accepted}
+    rejected_ids = {s.sample_id for s in filtered.rejected}
+    assert "essay-h-1" in accepted_ids
+    assert "essay-h-2" in accepted_ids
+    assert "chat-ai-1" in rejected_ids
+
+
+def test_real_corpus_pipeline_and_cross_lingual_offline(tmp_path: Path) -> None:
+    by_author: dict[str, dict[RegisterName, tuple[str, ...]]] = {}
+    for idx in range(8):
+        aid = f"auth-{idx:02d}"
+        if idx % 2 == 0:
+            chats = tuple(f"quick ping {j}? fix the bug. check logs now." for j in range(10))
+            essays = tuple(
+                f"Empirical study {j} confirms concise rules? Short checks help teams ship code cleanly."
+                for j in range(10)
+            )
+        else:
+            chats = tuple(
+                f"I think we should carefully review migration step {j} before deployment today."
+                for j in range(10)
+            )
+            essays = tuple(
+                f"Comprehensive architectural evaluation {j} establishes that meticulous integration "
+                "testing systematically eliminates regressions across distributed microservices."
+                for j in range(10)
+            )
+        by_author[aid] = {"chat": chats, "academic-essay": essays}
+
+    corpus = MultiRegisterCorpus(
+        name="synthetic-multi-register-fixture",
+        registers=("chat", "academic-essay"),
+        by_author=by_author,
+    )
+    report = evaluate_multi_register_corpus(
+        corpus,
+        source_register="chat",
+        target_register="academic-essay",
+        contamination_pool=RLHF_TEMPLATE_POOL,
+        contamination_source="templates",
+        n_authors=8,
+        n_source_samples=8,
+        n_target_samples=8,
+        contamination_rate=0.30,
+        seeds=(42, 43),
+    )
+    assert len(report.arms) == 7
+    by_name = {arm.arm_name: arm for arm in report.arms}
+    assert (
+        by_name["Arm 6: Idiolect-Factorized-EB"].heldout_l2_mean
+        < by_name["Arm 1: Unfiltered-Monolithic"].heldout_l2_mean
+    )
+    assert by_name["Arm 6: Idiolect-Factorized-EB"].filter_f1 is not None
+
+    pairs = {
+        ("es", "en"): {
+            f"u{i}": (
+                "Hola equipo. Buen trabajo hoy. Vamos?"
+                if i % 2 == 0
+                else "Estimados colegas, consideramos cuidadosamente la propuesta metodologica.",
+                "Hey team. Good work today. Ready?"
+                if i % 2 == 0
+                else "Dear colleagues, we carefully evaluated the methodological proposal.",
+            )
+            for i in range(6)
+        }
+    }
+    xl = evaluate_cross_lingual_pairs(pairs)
+    assert len(xl) == 1
+    assert xl[0].n_authors == 6
+
+    # Test corpus utility guards and JSONL cross-lingual loader on local cache
+    assert "idiolect" in str(default_cache_dir())
+    assert _clean_wiki_text("{{stub}} ==Title== See [[Page|link]] https://x.org") == "See link"
+    with pytest.raises(ValueError, match="non-HTTPS"):
+        _ensure_file("http://example.com/bad.parquet", tmp_path / "bad.parquet")
+
+    ab_dir = tmp_path / "authbench"
+    ab_dir.mkdir()
+    rows_dev = [
+        {"author_id": f"a{i}", "lang": "es", "content": " ".join(["hola"] * 14)} for i in range(3)
+    ]
+    rows_test = [
+        {"author_id": f"a{i}", "lang": "en", "content": " ".join(["hello"] * 14)} for i in range(3)
+    ]
+    (ab_dir / "dev_documents.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows_dev), encoding="utf-8"
+    )
+    (ab_dir / "test_documents.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows_test), encoding="utf-8"
+    )
+    loaded = load_authbench_crosslingual(tmp_path, min_authors_per_pair=2)
+    assert ("es", "en") in loaded
+    assert len(loaded[("es", "en")]) == 3

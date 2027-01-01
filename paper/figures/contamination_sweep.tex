@@ -1,0 +1,115 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\definecolor{cBlue}{HTML}{0072B2}
+\definecolor{cOrange}{HTML}{D55E00}
+\definecolor{cGreen}{HTML}{009E73}
+\definecolor{cPurple}{HTML}{CC79A7}
+\definecolor{cGold}{HTML}{E69F00}
+\definecolor{cSky}{HTML}{56B4E9}
+\definecolor{cGray}{HTML}{4D4D4D}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+  name=leftplot,
+  width=7.2cm,
+  height=5.4cm,
+  title={Held-out $L_2$ under MAGE Contamination},
+  xlabel={Contamination Rate $\epsilon$},
+  ylabel={Held-out Normalized $L_2$ ($\downarrow$)},
+  xmin=-0.02, xmax=0.52,
+  ymin=0.54, ymax=1.28,
+  xtick={0.0, 0.1, 0.2, 0.3, 0.4, 0.5},
+  grid=major,
+  grid style={dashed, gray!30},
+  legend style={
+    at={(0.5,-0.25)},
+    anchor=north,
+    legend columns=2,
+    font=\scriptsize,
+    fill=white,
+    draw=gray!50,
+    cells={anchor=west}
+  },
+  title style={font=\sffamily\small\bfseries},
+  label style={font=\sffamily\small},
+  tick label style={font=\sffamily\scriptsize}
+]
+\addplot[cOrange, thick, mark=square*, mark size=1.8pt] coordinates {
+  (0.0, 1.0446) (0.1, 0.9920) (0.2, 0.9166) (0.3, 0.9067) (0.4, 1.0001) (0.5, 0.9227)
+};
+\addlegendentry{Unfiltered-Mono}
+
+\addplot[cPurple, thick, dashed, mark=triangle*, mark size=2pt] coordinates {
+  (0.0, 1.0466) (0.1, 1.0754) (0.2, 1.0805) (0.3, 1.1155) (0.4, 1.2270) (0.5, 1.2063)
+};
+\addlegendentry{Filtered-Mono}
+
+\addplot[cGold, thick, mark=diamond*, mark size=2pt] coordinates {
+  (0.0, 0.7617) (0.1, 0.7405) (0.2, 0.7299) (0.3, 0.6908) (0.4, 0.7517) (0.5, 0.6774)
+};
+\addlegendentry{Idiolect-Unshrunk}
+
+\addplot[cGray, thick, dotted, mark=o, mark size=1.8pt] coordinates {
+  (0.0, 0.6059) (0.1, 0.6093) (0.2, 0.5938) (0.3, 0.5965) (0.4, 0.6683) (0.5, 0.6074)
+};
+\addlegendentry{Pop-Reg-Mean}
+
+\addplot[cBlue, very thick, mark=*, mark size=2pt] coordinates {
+  (0.0, 0.6066) (0.1, 0.6014) (0.2, 0.5926) (0.3, 0.5969) (0.4, 0.6680) (0.5, 0.6080)
+};
+\addlegendentry{Idiolect-Fact-EB}
+\end{axis}
+
+\begin{axis}[
+  name=rightplot,
+  at={(leftplot.outer east)},
+  anchor=outer west,
+  xshift=8mm,
+  width=7.2cm,
+  height=5.4cm,
+  title={Filter $F_1$ ($\uparrow$) and Clean FPR ($\downarrow$)},
+  xlabel={Contamination Rate $\epsilon$},
+  ylabel={Score},
+  xmin=0.08, xmax=0.52,
+  ymin=-0.04, ymax=1.08,
+  xtick={0.1, 0.2, 0.3, 0.4, 0.5},
+  grid=major,
+  grid style={dashed, gray!30},
+  legend style={
+    at={(0.5,-0.25)},
+    anchor=north,
+    legend columns=2,
+    font=\scriptsize,
+    fill=white,
+    draw=gray!50,
+    cells={anchor=west}
+  },
+  title style={font=\sffamily\small\bfseries},
+  label style={font=\sffamily\small},
+  tick label style={font=\sffamily\scriptsize}
+]
+\addplot[cGreen, very thick, mark=*, mark size=2pt] coordinates {
+  (0.1, 0.968) (0.2, 0.990) (0.3, 0.994) (0.4, 0.995) (0.5, 0.997)
+};
+\addlegendentry{Templates $F_1$}
+
+\addplot[cBlue, very thick, mark=square*, mark size=1.8pt] coordinates {
+  (0.1, 0.674) (0.2, 0.719) (0.3, 0.723) (0.4, 0.714) (0.5, 0.712)
+};
+\addlegendentry{Beemo LLM $F_1$}
+
+\addplot[cSky, very thick, mark=triangle*, mark size=2pt] coordinates {
+  (0.1, 0.639) (0.2, 0.704) (0.3, 0.697) (0.4, 0.657) (0.5, 0.673)
+};
+\addlegendentry{MAGE Chat $F_1$}
+
+\addplot[cOrange, thick, dashed, mark=x, mark size=2.2pt] coordinates {
+  (0.1, 0.006) (0.2, 0.006) (0.3, 0.003) (0.4, 0.007) (0.5, 0.005)
+};
+\addlegendentry{MAGE Clean FPR}
+\end{axis}
+\end{tikzpicture}
+\end{document}

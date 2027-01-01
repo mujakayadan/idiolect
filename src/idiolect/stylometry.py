@@ -46,6 +46,7 @@ FEATURE_NAMES: tuple[str, ...] = (
 
 _FENCED_CODE_RE = re.compile(r"```[\s\S]*?```|~~~[\s\S]*?~~~")
 _INLINE_CODE_RE = re.compile(r"`[^`\n]{1,120}`")
+_INLINE_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]{1,200}>")
 _HEADING_LINE_RE = re.compile(r"^#{1,6}[ \t]+.*$", re.MULTILINE)
 _SALUTATION_LINE_RE = re.compile(
@@ -144,6 +145,7 @@ def extract_prose(raw_text: str) -> str:
     text = raw_text.replace("\r\n", "\n")
     text = _FENCED_CODE_RE.sub(" ", text)
     text = _INLINE_CODE_RE.sub("CODE_REF", text)
+    text = _INLINE_URL_RE.sub(" ", text)
     text = _HTML_TAG_RE.sub(" ", text)
 
     kept: list[str] = []
@@ -304,4 +306,36 @@ def mean_vector(vectors: list[StylometricVector]) -> StylometricVector:
         coords=tuple(acc),
         word_count=sum(v.word_count for v in vectors),
         sentence_count=sum(v.sentence_count for v in vectors),
+    )
+
+
+def _median_sorted(vals: list[float]) -> float:
+    n = len(vals)
+    if n == 0:
+        return 0.0
+    mid = n // 2
+    return vals[mid] if n % 2 == 1 else 0.5 * (vals[mid - 1] + vals[mid])
+
+
+def median_vector(vectors: list[StylometricVector]) -> tuple[StylometricVector, float]:
+    """Compute the coordinate-wise median vector and median word count."""
+    if not vectors:
+        empty = StylometricVector(
+            coords=tuple(0.0 for _ in FEATURE_NAMES),
+            word_count=0,
+            sentence_count=0,
+        )
+        return empty, 0.0
+    coords = tuple(
+        _median_sorted(sorted(v.coords[d] for v in vectors)) for d in range(len(FEATURE_NAMES))
+    )
+    med_wc = _median_sorted(sorted(float(v.word_count) for v in vectors))
+    med_sc = round(_median_sorted(sorted(float(v.sentence_count) for v in vectors)))
+    return (
+        StylometricVector(
+            coords=coords,
+            word_count=round(med_wc),
+            sentence_count=int(med_sc),
+        ),
+        med_wc,
     )
