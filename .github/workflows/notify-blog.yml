@@ -1,0 +1,35 @@
+name: Validate and publish paper to portfolio
+
+on:
+  pull_request:
+    paths:
+      - "paper/**"
+      - ".github/workflows/notify-blog.yml"
+  push:
+    branches: [main]
+    paths:
+      - "paper/**"
+      - ".github/workflows/notify-blog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    uses: mujakayadan/portfolio/.github/workflows/validate-paper-reusable.yml@cd446199889758782a16a9bfd289d1c4386244c9
+    with:
+      portfolio_ref: cd446199889758782a16a9bfd289d1c4386244c9
+      bib_file: refs.bib
+
+  notify:
+    needs: validate
+    if: github.repository == 'mujakayadan/idiolect' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions: {}
+    uses: mujakayadan/portfolio/.github/workflows/notify-paper-updated.yml@cd446199889758782a16a9bfd289d1c4386244c9
+    secrets:
+      BLOG_DISPATCH_TOKEN: ${{ secrets.BLOG_DISPATCH_TOKEN }}
